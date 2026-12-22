@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>課表進度</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* 固定使用明亮配色，不跟隨深色模式 */
+:root{color-scheme:light;--bg:#fffefb;--ink:#4a2510;--soft:#85604a;--line:#f7dcc0;--band:#ffb057;--pick:#ffe9c7;--pickink:#94400a;--off:#fff7ec;--red:#d42a58;--sun:#ffd95a}
+[hidden]{display:none!important}
+#login{max-width:360px;margin:8vh auto;padding:0 16px;display:grid;gap:8px}#login h2{margin:0 0 8px;font-size:26px}
+#login label{padding:0;min-height:0;margin-top:8px;font-weight:700}#login input{font:inherit;color:inherit;min-height:48px;padding:0 12px;border:1px solid var(--soft);border-radius:6px;background:#fff}
+#enter{margin-top:16px;min-height:48px;background:var(--band);border:0;font-weight:700}#err{margin:0;color:var(--red)}#boot{text-align:center;padding:10vh 16px;color:var(--soft)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Noto Sans TC","PingFang TC",sans-serif;overflow-x:clip}
+header{background:var(--band);color:var(--ink);padding:20px max(16px,calc(50vw - 604px))}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:32px;line-height:1.1;font-weight:700}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:none;color:inherit;cursor:pointer}
+header button{background:#fffefb;border-color:transparent}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,label:focus-within{outline:3px solid var(--red);outline-offset:2px}
+#week{min-width:172px;text-align:center;font-weight:700}
+#week small{display:block;font-weight:400;font-size:14px}
+main{max-width:1240px;margin:auto;padding:16px}
+#days{display:none}
+.row{display:grid;grid-template-columns:64px repeat(5,minmax(0,1fr));border-left:1px solid var(--line)}
+.row>*{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px}
+.head>*{border-top:1px solid var(--line);text-align:center;font-weight:700}
+.head .today{background:var(--sun);color:#3a1d12}
+.head small{display:block;font-weight:400;font-size:13px}
+.noon>*{border-top:6px solid var(--band)}
+.time{text-align:center;font-weight:700;font-size:15px}
+.time small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+.cell{display:flex;flex-direction:column;gap:6px;text-align:center}
+.cell.off{background:var(--off);color:var(--soft);justify-content:center}
+.item b{display:block;font-weight:700}
+.off .item b{font-weight:500}
+.item span{display:block;font-size:14px;color:var(--soft)}
+.item+.item{border-top:1px dashed var(--line);padding-top:6px}
+.item.dim{opacity:.55}
+.show{position:relative;display:block;width:100%;height:52px;margin-top:auto;border:1px solid transparent;border-radius:6px;background:var(--pick);color:var(--pickink);padding:4px 20px 3px 8px;text-align:left;line-height:1.25}
+.show b{display:block;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.show span{display:block;margin-right:-14px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.show::after{content:"";position:absolute;right:8px;top:13px;border:5px solid transparent;border-top-color:currentColor;border-bottom:0}
+.show.none{background:none;border:1px dashed var(--soft);color:var(--soft)}
+.show.none b{font-size:15px;font-weight:500}
+.show.skip{background:none;border:1px solid var(--red);color:var(--red)}
+dialog{width:min(480px,100%);max-height:min(720px,88dvh);padding:0;border:0;border-radius:12px;background:var(--bg);color:var(--ink);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#7a451f66}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--band);color:var(--ink)}
+.bar h2{margin:0;font-size:20px}.bar small{display:block;font-weight:400;font-size:14px}
+.bar button{background:#fff;color:#94400a;border:0;font-weight:700}
+#list{overflow-y:auto;padding:4px 16px 16px;overscroll-behavior:contain}
+fieldset{border:0;margin:0;padding:0}legend{padding:14px 0 4px;font-size:14px;color:var(--soft)}
+#list label{display:flex;gap:10px;align-items:center;min-height:44px;padding:6px 10px;border-radius:6px;cursor:pointer}
+#list label:has(:checked){background:var(--pick);color:var(--pickink)}#list label+label{margin-top:2px}
+#list input{width:20px;height:20px;margin:0;flex:none;accent-color:#c8540f}#list b{flex:none;min-width:34px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+#state{font-weight:700;color:var(--ink)}
+.foot p{margin:0;flex:1 1 300px;font-size:14px;color:var(--soft)}
+@media(max-width:640px){
+ h1{font-size:28px}.nav{width:100%;justify-content:space-between}#week{min-width:0}
+ #days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+ #days button{padding:0}#days [aria-pressed=true]{background:var(--band);font-weight:700}
+ dialog{max-width:none;width:100%;margin:auto 0 0;border-radius:12px 12px 0 0}
+ .head{display:none}.row{grid-template-columns:72px 1fr}.row:nth-child(2)>*{border-top:1px solid var(--line)}
+ .cell:not(.on){display:none}
+}
+</style>
+</head>
+<body>
+<header><div class="top">
+<h1 id="name">課表進度</h1>
+<div class="nav" id="nav" hidden><button id="prev" aria-label="上一週">上週</button><div id="week" aria-live="polite"></div><button id="next" aria-label="下一週">下週</button><button id="now">回本週</button></div>
+</div></header>
+<form id="login" hidden>
+<h2>登入課表</h2>
+<label for="email">帳號（Email）</label><input id="email" type="email" autocomplete="username" required>
+<label for="pw">密碼</label><input id="pw" type="password" autocomplete="current-password" required>
+<button id="enter">登入</button><p id="err" role="alert"></p>
+</form>
+<p id="boot" role="status">連線中</p>
+<main id="app" hidden>
+<div id="days"></div>
+<div id="grid"></div>
+<div class="foot"><p>進度會自動儲存，其他裝置登入同一個帳號也看得到。<br><span id="state" role="status">讀取進度中</span></p>
+<button id="undo" disabled>復原</button><button id="clear">清空這一週</button><button id="out">登出</button></div>
+</main>
+<dialog id="box" aria-labelledby="boxt"><div class="bar"><h2 id="boxt"></h2><button id="done">完成</button></div><div id="list"></div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script>
+{
+const D=['一','二','三','四','五'],$=i=>document.getElementById(i);
+const lessons=(p,a)=>a.map((t,i)=>[p+(i+1),t]);
+const ch=(names,list)=>names.map((n,i)=>[n,list.filter(x=>x[0][0]==i+1)]);
+const secs=a=>a.map(([t,...l],i)=>[`第 ${i+1} 課 ${t}`,lessons(i+1+'-',l)]);
+const BOOK={
+國:[['課文',lessons('L',['夏夜','生之歌選','吃冰的滋味','差不多先生傳','論語選','那默默的一群','兒時記趣','紙船印象','下雨天，真好','鬧元宵'])],['語文天地',[['語一','標點符號使用法'],['語二','閱讀']]],['自學',[['自一','善用時間的方法'],['自二','拄柺杖的小男孩'],['自三','曹操掉下去了']]]],
+英:[['單元',[['U0','Starter Unit'],...lessons('U',["Who’s That Handsome Boy?",'Where Are My Pencils?','Open the Magic Door','What Time Is the Concert?',"What’s the Date?",'There Are Some Elephants Over There'])]],['Review',[['R1','Review 1'],['R2','Review 2'],['R3','Review 3']]]],
+數:ch(['第 1 章','第 2 章','第 3 章'],[['1-1','負數與數線'],['1-2','整數的加減'],['1-3','整數的乘除與四則運算'],['1-4','指數記法與科學記號'],['2-1','因數與倍數'],['2-2','最大公因數與最小公倍數'],['2-3','分數的四則運算'],['2-4','指數律'],['3-1','代數式的化簡'],['3-2','一元一次方程式'],['3-3','應用問題']]),
+生:ch(['第 1 章','第 2 章','第 3 章','第 4 章','第 5 章'],[['1-1','生命現象'],['1-2','細胞'],['1-3','細胞所需的物質'],['1-4','從細胞到個體'],['2-1','食物中的養分'],['2-2','酵素'],['2-3','植物如何獲得養分'],['2-4','動物如何獲得養分'],['3-1','植物的運輸構造'],['3-2','植物體內物質的運輸'],['3-3','人體內物質的運輸'],['3-4','人體的防禦作用'],['4-1','神經系統'],['4-2','內分泌系統'],['4-3','生物的感應'],['5-1','恆定性與體溫的恆定'],['5-2','呼吸與氣體的恆定'],['5-3','血糖的恆定'],['5-4','排泄作用與水分的恆定']]).concat([['跨科',[['跨科','跨科主題']]]]),
+地:secs([['位置、地圖與座標系統','我的位置在哪裡？','絕對位置對日常生活有哪些影響？'],['位置對臺灣的影響','臺灣的位置如何表示？','位置對臺灣帶來哪些影響？'],['臺灣的地形','臺灣地形的樣貌為何？','如何表現一地的地形？','如何適度利用土地資源？'],['臺灣的海域','臺灣的海岸如何利用？','臺灣的海域利用現況如何？'],['臺灣的氣候','今天的天氣如何？','臺灣的氣候有什麼特色？'],['臺灣的水文','臺灣的水資源夠用嗎？','如何充分利用水資源？']]),
+歷:secs([['史前文化與原住民族','序章：學習歷史的 3 個 W','從考古認識史前文化','臺灣原住民族的傳說與遷徙'],['大航海時代各方勢力在臺灣','東亞海上貿易的發展','各方勢力在臺的競爭'],['大航海時代臺灣原住民與外來者','原住民與歐洲人的互動','原住民與鄭氏政權的互動'],['清帝國時期的行政治理','初期的治臺政策','行政區劃演變','對外事件與施政改革'],['清帝國時期的農商發展','農業發展','臺灣與中國的貿易活動','開港後的變遷'],['清帝國時期的社會與文化','變動的移民社會','西方文化的再傳入','原住民社會文化的變遷']]),
+公:secs([['人性尊嚴與人權保障','什麼是人性尊嚴','什麼是人權','為什麼保障人權與維護人性尊嚴有關','保障人權以維護人性尊嚴的措施'],['性別平等','性別不平等的現象與影響','如何促進性別平等'],['我們都是一家人','法律如何規範親屬關係','家庭型態與轉變','家庭功能如何改變'],['平權家庭','親屬間的權利義務關係','家務勞動的分擔','政府如何協助落實家庭平權'],['校園生活中的公共參與','我們在學校有哪些權利','學生如何參與校園公共事務'],['社區與部落','社區參與的重要性為何','部落的意義與重要性為何','部落如何因應危機與挑戰']])
+};
+const OTHER=[['複習','複習課'],['考試','小考或段考'],['未上課','停課或調課']];
+const N={國:'國語文',英:'英語文',數:'數學',生:'生物',地:'地理',歷:'歷史',公:'公民與社會'};
+// 課表登入後才從資料庫讀取。格子是字串＝有進度選單的科目，陣列＝只顯示課名
+let T={},P=[],START=[2026,7,31],LAST=0,today=new Date(),thisWeek=0;
+const day=(w,d=0)=>new Date(START[0],START[1],START[2]+w*7+d),pad=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,md=d=>`${d.getMonth()+1}/${d.getDate()}`;
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+let data={},ready=false,open='',busy=Promise.resolve(),pending=0,stale=false,w=0,sel=0,undo=[];
+const wk=()=>data[iso(day(w))]||{};
+const all=s=>[...BOOK[s].flatMap(g=>g[1]),...OTHER],other=c=>OTHER.some(o=>o[0]===c);
+// 一格可存多個代號，以逗號相連，例如 5-1,5-2
+const split=v=>v?v.split(','):[];
+const title=(s,v)=>split(v).map(c=>all(s).find(x=>x[0]===c)?.[1]).filter(Boolean).join('、');
+// 連續三節以上縮寫成「5-1～5-3」
+function brief(s,l){
+ const order=all(s).map(x=>x[0]),out=[];
+ for(let i=0;i<l.length;){let j=i;while(j+1<l.length&&!other(l[j+1])&&order.indexOf(l[j])>=0&&order.indexOf(l[j+1])===order.indexOf(l[j])+1)j++;
+  if(j-i>1)out.push(l[i]+'～'+l[j]);else out.push(...l.slice(i,j+1));i=j+1}
+ return out.join('、')}
+// 同一科目在這一格之前最近一次的章節進度
+function before(s,d,p){
+ for(let i=w;i>=0;i--){const r=data[iso(day(i))]||{};
+  for(let x=i===w?d:4;x>=0;x--)for(let y=(i===w&&x===d?p:P.length)-1;y>=0;y--){if(P[y][3][x]!==s)continue;const c=split(r[x+'-'+y]).filter(c=>!other(c));if(c.length)return c[c.length-1]}}
+ return ''}
+function cell(c,d,p){
+ const on=d===sel?' on':'';
+ if(typeof c!=='string')return `<div class="cell off${on}">${c.map(([n,t,r,odd])=>`<div class="item${odd!==undefined&&odd!==(w+1)%2?' dim':''}"><b>${esc(n)}</b><span>${esc(t)}</span>${r?`<span>${esc(r)}</span>`:''}</div>`).join('')}</div>`;
+ const id=d+'-'+p;
+ return `<div class="cell${on}"><div class="item"><b>${N[c]}</b><span>${esc(T[c])}</span></div><button class="show" id="s${id}" data-k="${id}" aria-haspopup="dialog"><b></b><span></span></button></div>`}
+function draw(){
+ $('week').innerHTML=`第 ${w+1} 週<small>${md(day(w))} 至 ${md(day(w,4))}</small>`;
+ $('prev').disabled=!w;$('next').disabled=w===LAST;$('now').disabled=w===thisWeek;
+ $('days').innerHTML=D.map((x,i)=>`<button id="d${i}" data-d="${i}" aria-pressed="${i===sel}">週${x}</button>`).join('');
+ $('grid').innerHTML=`<div class="row head"><div>節次</div>${D.map((x,i)=>`<div class="${iso(day(w,i))===iso(today)?'today':''}">星期${x}<small>${md(day(w,i))}</small></div>`).join('')}</div>`+
+ P.map((r,p)=>`<div class="row${p===4?' noon':''}"><div class="time">${esc(r[0])}<small>${esc(r[1])}</small><small>${esc(r[2])}</small></div>${r[3].map((c,d)=>cell(c,d,p)).join('')}</div>`).join('');
+ paint()}
+// 只更新內容、不重建選單，另一台裝置同步進來時不會關掉正在操作的選單
+function paint(){
+ for(const e of document.querySelectorAll('.show')){
+  const [d,p]=e.dataset.k.split('-').map(Number),s=P[p][3][d],v=wk()[e.dataset.k]||'',l=split(v),last=before(s,d,p);
+  e.disabled=!ready;e.className='show'+(!v?' none':l.every(other)?' skip':'');
+  e.children[0].textContent=v?brief(s,l):'選進度';e.children[1].textContent=v?title(s,v):last?'上次 '+last:'';
+  e.setAttribute('aria-label',`星期${D[d]}${P[p][0]}${N[s]}，${v?l.join('、')+' '+title(s,v):'未填'}`)}
+ if(open)for(const i of $('list').querySelectorAll('input'))i.checked=split(wk()[open]).includes(i.value);
+ $('undo').disabled=!ready||!undo.length;$('clear').disabled=!ready||!Object.values(wk()).some(Boolean)}
+function show(k){
+ open=k;const [d,p]=k.split('-').map(Number),s=P[p][3][d],known=all(s).map(x=>x[0]),old=split(wk()[k]).filter(c=>!known.includes(c));
+ $('boxt').innerHTML=`${N[s]}<small>${md(day(w,d))} 星期${D[d]} ${esc(P[p][0])}，可選多項</small>`;
+ $('list').replaceChildren(...[...(old.length?[['先前選的',old.map(c=>[c,''])]]:[]),...BOOK[s],['其他',OTHER]].map(([g,l])=>{
+  const f=document.createElement('fieldset'),h=document.createElement('legend');h.textContent=g;f.append(h);
+  for(const [c,t] of l){const a=document.createElement('label'),i=document.createElement('input'),b=document.createElement('b'),n=document.createElement('span');i.type='checkbox';i.value=c;b.textContent=c;n.textContent=t===c||t==='跨科主題'&&c==='跨科'?'主題':t;a.append(i,b,n);f.append(a)}
+  return f}));
+ paint();$('box').showModal();
+ // 沒選過就捲到上次的進度附近
+ const at=$('list').querySelector('input:checked')||[...$('list').querySelectorAll('input')].find(i=>i.value===before(s,d,p));
+ $('list').scrollTop=0;if(at)$('list').scrollTop=at.closest('fieldset').offsetTop-$('list').offsetTop}
+const say=t=>$('state').textContent=t;
+// 寫入依序進行，只送出有變動的格子
+function write(week,cells){
+ data={...data,[week]:{...data[week],...cells}};paint();say('儲存中');pending++;
+ const rows=Object.entries(cells).map(([slot,codes])=>({week,slot,codes}));
+ busy=busy.then(()=>sb.from('progress').upsert(rows)).then(({error})=>{if(error)throw error;pending--;say('已儲存')})
+  .catch(()=>{pending--;stale=true;say('儲存失敗，請確認網路後再選一次')}).then(()=>{if(stale&&!pending)load(true)})}
+// 還有寫入未完成時先不讀，避免舊資料蓋掉剛選的內容
+async function load(quiet){
+ if(pending){stale=true;return}
+ stale=false;const {data:rows,error}=await sb.from('progress').select('week,slot,codes').limit(1000);
+ if(pending){stale=true;return}
+ if(error){if(!quiet)say('讀不到最新進度，請確認網路');return}
+ const n={};for(const x of rows)(n[x.week]??={})[x.slot]=x.codes;
+ data=n;ready=true;paint();if(!quiet)say('已同步')}
+function change(cells){
+ const week=iso(day(w)),old={};for(const k in cells)old[k]=wk()[k]||'';
+ undo.push([week,old]);write(week,cells)}
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.show');if(b)show(b.dataset.k)});
+$('list').addEventListener('change',e=>{
+ const c=e.target.value;let l=[...$('list').querySelectorAll('input:checked')].map(i=>i.value);
+ // 「未上課」不與其他選項並存
+ if(e.target.checked)l=c==='未上課'?[c]:l.filter(x=>x!=='未上課');
+ change({[open]:l.join(',')})});
+$('done').onclick=()=>$('box').close();
+$('box').addEventListener('click',e=>{if(e.target===$('box'))$('box').close()});
+$('box').addEventListener('close',()=>{const k=open;open='';$('s'+k)?.focus()});
+$('days').addEventListener('click',e=>{const d=e.target.dataset.d;if(d){sel=+d;draw();$('d'+d).focus()}});
+$('prev').onclick=()=>{w--;draw()};$('next').onclick=()=>{w++;draw()};$('now').onclick=()=>{w=thisWeek;draw()};
+$('clear').onclick=()=>change(Object.fromEntries(Object.keys(wk()).map(k=>[k,''])));
+$('undo').onclick=()=>{const [week,old]=undo.pop();w=Math.round((new Date(week+'T12:00')-day(0))/6048e5);draw();write(week,old)};
+const sb=supabase.createClient('https://wlomwilyovzwadrlkblc.supabase.co','sb_publishable_ExOd8jKvLyADJlNtjBKexA_7tSGRmql');
+let user=null,live=null,timer;
+function view(name){for(const i of ['login','boot','app'])$(i).hidden=i!==name;$('nav').hidden=name!=='app'}
+function reset(){
+ user=null;ready=false;data={};undo=[];P=[];T={};if(live){sb.removeChannel(live);live=null}
+ if($('box').open)$('box').close();$('grid').replaceChildren();$('days').replaceChildren();$('name').textContent='課表進度';view('login')}
+async function start(id){
+ if(user===id)return;user=id;view('boot');$('boot').textContent='讀取課表中';
+ const {data:row,error}=await sb.from('timetable').select('body').eq('id','current').maybeSingle();
+ if(user!==id)return;
+ if(error||!row){user=null;$('boot').textContent=error?'連不上資料庫，請確認網路後重新整理。':'這個帳號沒有權限，或課表還沒有建立。';if(!error)await sb.auth.signOut({scope:'local'}).then(()=>{$('err').textContent='這個帳號沒有權限，或課表還沒有建立。'});return}
+ const b=row.body,[y,m,d]=b.start.split('-').map(Number);
+ T=b.teachers;P=b.periods;START=[y,m-1,d];LAST=b.weeks-1;$('name').textContent=document.title=b.title;today=new Date();
+ thisWeek=Math.max(0,Math.min(LAST,Math.floor((Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())-Date.UTC(...START))/6048e5)));
+ w=thisWeek;sel=Math.min(4,(today.getDay()+6)%7);
+ view('app');draw();await load();
+ if(user!==id)return;
+ live=sb.channel('progress').on('postgres_changes',{event:'*',schema:'public',table:'progress'},()=>{clearTimeout(timer);timer=setTimeout(()=>load(true),200)}).subscribe(s=>{if(s==='SUBSCRIBED')load(true)})}
+$('login').addEventListener('submit',async e=>{
+ e.preventDefault();$('enter').disabled=true;$('err').textContent='';
+ const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pw').value});
+ $('enter').disabled=false;if(error)$('err').textContent=error.code==='invalid_credentials'?'帳號或密碼不對，請再試一次。':'登入失敗，請確認網路後再試。';else $('pw').value=''});
+$('out').onclick=()=>sb.auth.signOut({scope:'local'});
+// 重新打開畫面時補讀；跨日就重新載入，讓「今天」正確
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!user||!ready)return;if(iso(new Date())!==iso(today)&&!pending)location.reload();else load(true)});
+// 這個回呼裡不能直接等待 supabase 的呼叫，所以延後執行
+sb.auth.onAuthStateChange((_,s)=>setTimeout(()=>s?start(s.user.id):reset(),0));
+}
+</script>
+</body>
+</html>
