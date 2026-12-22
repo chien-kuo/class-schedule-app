@@ -111,6 +111,12 @@ const BOOK={
 const OTHER=[['複習','複習課'],['考試','小考或段考'],['未上課','停課或調課']];
 const N={國:'國語文',英:'英語文',數:'數學',生:'生物',地:'地理',歷:'歷史',公:'公民與社會'};
 // 課表登入後才從資料庫讀取。格子是字串＝有進度選單的科目，陣列＝只顯示課名
+// 輔導課和正課共用同一科的章節，只有顯示的課名不同
+const TUTOR={'國文(輔)':'國','英文(輔)':'英','數學(輔)':'數','地理(輔)':'地','公民(輔)':'公','歷史(輔)':'歷','生物(輔)':'生'};
+let LABEL={};
+const tutor=ps=>{LABEL={};return ps.map(([n,a,b,cs],p)=>[n,a,b,cs.map((c,d)=>{
+ const s=typeof c!=='string'&&c.length===1&&TUTOR[c[0][0]];if(!s)return c;
+ LABEL[d+'-'+p]=c[0];return s})])};
 let T={},P=[],START=[2026,7,31],LAST=0,today=new Date(),thisWeek=0;
 const day=(w,d=0)=>new Date(START[0],START[1],START[2]+w*7+d),pad=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,md=d=>`${d.getMonth()+1}/${d.getDate()}`;
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
@@ -135,7 +141,7 @@ function cell(c,d,p){
  const on=d===sel?' on':'';
  if(typeof c!=='string')return `<div class="cell off${on}">${c.map(([n,t,r,odd])=>`<div class="item${odd!==undefined&&odd!==(w+1)%2?' dim':''}"><b>${esc(n)}</b><span>${esc(t)}</span>${r?`<span>${esc(r)}</span>`:''}</div>`).join('')}</div>`;
  const id=d+'-'+p;
- return `<div class="cell${on}"><div class="item"><b>${N[c]}</b><span>${esc(T[c])}</span></div><button class="show" id="s${id}" data-k="${id}" aria-haspopup="dialog"><b></b><span></span></button></div>`}
+ return `<div class="cell${on}"><div class="item"><b>${esc(LABEL[id]?.[0]||N[c])}</b><span>${esc(LABEL[id]?.[1]||T[c])}</span></div><button class="show" id="s${id}" data-k="${id}" aria-haspopup="dialog"><b></b><span></span></button></div>`}
 function draw(){
  $('week').innerHTML=`第 ${w+1} 週<small>${md(day(w))} 至 ${md(day(w,4))}</small>`;
  $('prev').disabled=!w;$('next').disabled=w===LAST;$('now').disabled=w===thisWeek;
@@ -149,12 +155,12 @@ function paint(){
   const [d,p]=e.dataset.k.split('-').map(Number),s=P[p][3][d],v=wk()[e.dataset.k]||'',l=split(v),last=before(s,d,p);
   e.disabled=!ready;e.className='show'+(!v?' none':l.every(other)?' skip':'');
   e.children[0].textContent=v?brief(s,l):'選進度';e.children[1].textContent=v?title(s,v):last?'上次 '+last:'';
-  e.setAttribute('aria-label',`星期${D[d]}${P[p][0]}${N[s]}，${v?l.join('、')+' '+title(s,v):'未填'}`)}
+  e.setAttribute('aria-label',`星期${D[d]}${P[p][0]}${LABEL[e.dataset.k]?.[0]||N[s]}，${v?l.join('、')+' '+title(s,v):'未填'}`)}
  if(open)for(const i of $('list').querySelectorAll('input'))i.checked=split(wk()[open]).includes(i.value);
  $('undo').disabled=!ready||!undo.length;$('clear').disabled=!ready||!Object.values(wk()).some(Boolean)}
 function show(k){
  open=k;const [d,p]=k.split('-').map(Number),s=P[p][3][d],known=all(s).map(x=>x[0]),old=split(wk()[k]).filter(c=>!known.includes(c));
- $('boxt').innerHTML=`${N[s]}<small>${md(day(w,d))} 星期${D[d]} ${esc(P[p][0])}，可選多項</small>`;
+ $('boxt').innerHTML=`${esc(LABEL[k]?.[0]||N[s])}<small>${md(day(w,d))} 星期${D[d]} ${esc(P[p][0])}，可選多項</small>`;
  $('list').replaceChildren(...[...(old.length?[['先前選的',old.map(c=>[c,''])]]:[]),...BOOK[s],['其他',OTHER]].map(([g,l])=>{
   const f=document.createElement('fieldset'),h=document.createElement('legend');h.textContent=g;f.append(h);
   for(const [c,t] of l){const a=document.createElement('label'),i=document.createElement('input'),b=document.createElement('b'),n=document.createElement('span');i.type='checkbox';i.value=c;b.textContent=c;n.textContent=t===c||t==='跨科主題'&&c==='跨科'?'主題':t;a.append(i,b,n);f.append(a)}
@@ -206,7 +212,7 @@ async function start(id){
  if(user!==id)return;
  if(error||!row){user=null;$('boot').textContent=error?'連不上資料庫，請確認網路後重新整理。':'這個帳號沒有權限，或課表還沒有建立。';if(!error)await sb.auth.signOut({scope:'local'}).then(()=>{$('err').textContent='這個帳號沒有權限，或課表還沒有建立。'});return}
  const b=row.body,[y,m,d]=b.start.split('-').map(Number);
- T=b.teachers;P=b.periods;START=[y,m-1,d];LAST=b.weeks-1;$('name').textContent=document.title=b.title;today=new Date();
+ T=b.teachers;P=tutor(b.periods);START=[y,m-1,d];LAST=b.weeks-1;$('name').textContent=document.title=b.title;today=new Date();
  thisWeek=Math.max(0,Math.min(LAST,Math.floor((Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())-Date.UTC(...START))/6048e5)));
  w=thisWeek;sel=Math.min(4,(today.getDay()+6)%7);
  view('app');draw();await load();
